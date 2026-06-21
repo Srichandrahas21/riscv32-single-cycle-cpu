@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RV32I Single-Cycle CPU — Verilog</title>
+<meta name="description" content="A single-cycle RISC-V (RV32I subset) CPU implemented in Verilog, with a self-checking testbench.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0f2818;
+    --panel:#15331f;
+    --panel-light:#1c3f27;
+    --copper:#c9893f;
+    --copper-bright:#e8a855;
+    --cyan:#6fd6c4;
+    --ivory:#eee8d8;
+    --muted:#8aa593;
+    --rule: rgba(238,232,216,0.12);
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ivory);
+    font-family:'IBM Plex Sans', sans-serif;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,.mono{font-family:'JetBrains Mono', monospace;}
+  a{color:var(--copper-bright);}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 28px;}
+
+  /* ---------- top bar ---------- */
+  header.topbar{
+    border-bottom:1px solid var(--rule);
+    padding:18px 0;
+  }
+  .topbar .wrap{display:flex;align-items:center;justify-content:space-between;}
+  .brand{font-family:'JetBrains Mono',monospace;font-weight:700;letter-spacing:0.02em;font-size:15px;color:var(--ivory);text-decoration:none;}
+  .brand span{color:var(--copper-bright);}
+  nav a{color:var(--muted);text-decoration:none;font-size:14px;margin-left:26px;font-family:'JetBrains Mono',monospace;}
+  nav a:hover{color:var(--copper-bright);}
+
+  /* ---------- hero ---------- */
+  .hero{padding:64px 0 24px;}
+  .eyebrow{
+    display:inline-block;
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    letter-spacing:0.08em;
+    color:var(--cyan);
+    border:1px solid rgba(111,214,196,0.35);
+    padding:4px 10px;
+    border-radius:2px;
+    margin-bottom:18px;
+  }
+  .hero h1{
+    font-size:clamp(32px,5vw,52px);
+    line-height:1.08;
+    margin:0 0 18px;
+    font-weight:800;
+    letter-spacing:-0.01em;
+    max-width:16ch;
+  }
+  .hero h1 em{font-style:normal;color:var(--copper-bright);}
+  .hero p.lede{
+    font-size:18px;
+    color:var(--muted);
+    max-width:60ch;
+    margin:0 0 30px;
+  }
+  .cta-row{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:8px;}
+  .btn{
+    font-family:'JetBrains Mono',monospace;
+    font-size:13px;
+    padding:11px 18px;
+    border-radius:3px;
+    text-decoration:none;
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    border:1px solid var(--copper);
+  }
+  .btn-primary{background:var(--copper);color:#0f2818;font-weight:700;}
+  .btn-primary:hover{background:var(--copper-bright);}
+  .btn-ghost{color:var(--ivory);border-color:var(--rule);}
+  .btn-ghost:hover{border-color:var(--copper);color:var(--copper-bright);}
+
+  /* ---------- diagram ---------- */
+  .diagram-frame{
+    margin-top:46px;
+    border:1px solid var(--rule);
+    border-radius:6px;
+    overflow:hidden;
+    background:var(--bg);
+  }
+  .diagram-frame svg{display:block;width:100%;height:auto;}
+  .diagram-caption{
+    display:flex;
+    justify-content:space-between;
+    font-size:12px;
+    color:var(--muted);
+    font-family:'JetBrains Mono',monospace;
+    padding:10px 4px 0;
+  }
+  .pulse-dot{filter:drop-shadow(0 0 4px rgba(232,168,85,0.9));}
+  @media (prefers-reduced-motion: reduce){
+    .pulse-dot{display:none;}
+  }
+
+  /* ---------- stats strip ---------- */
+  .stats{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    border-top:1px solid var(--rule);
+    border-bottom:1px solid var(--rule);
+    margin:56px 0;
+  }
+  .stat{padding:22px 28px;border-left:1px solid var(--rule);}
+  .stat:first-child{border-left:none;}
+  .stat .num{font-family:'JetBrains Mono',monospace;font-size:26px;font-weight:700;color:var(--copper-bright);}
+  .stat .label{font-size:12px;color:var(--muted);margin-top:4px;}
+
+  /* ---------- sections ---------- */
+  section{padding:36px 0;}
+  section h2{
+    font-size:13px;
+    text-transform:uppercase;
+    letter-spacing:0.1em;
+    color:var(--cyan);
+    margin:0 0 8px;
+  }
+  section h3.title{
+    font-size:28px;
+    font-weight:700;
+    margin:0 0 22px;
+    max-width:30ch;
+    font-family:'JetBrains Mono',monospace;
+  }
+  section p{color:var(--muted);max-width:70ch;}
+
+  /* ---------- instruction table ---------- */
+  .itable{width:100%;border-collapse:collapse;margin-top:18px;}
+  .itable th{
+    text-align:left;font-family:'JetBrains Mono',monospace;font-size:11px;
+    color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;
+    padding:10px 14px;border-bottom:1px solid var(--rule);
+  }
+  .itable td{padding:14px;border-bottom:1px solid var(--rule);font-size:14px;vertical-align:top;}
+  .itable tr:hover td{background:rgba(201,137,63,0.05);}
+  .opcode{
+    font-family:'JetBrains Mono',monospace;
+    background:var(--panel-light);
+    color:var(--copper-bright);
+    padding:3px 8px;
+    border-radius:3px;
+    font-size:12px;
+    border:1px solid rgba(201,137,63,0.3);
+    white-space:nowrap;
+  }
+  .itype{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:13px;}
+
+  /* ---------- modules ---------- */
+  .modgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:18px;}
+  .modcard{
+    background:var(--panel);
+    border:1px solid var(--rule);
+    border-radius:5px;
+    padding:18px 20px;
+  }
+  .modcard .name{font-family:'JetBrains Mono',monospace;color:var(--copper-bright);font-size:14px;font-weight:700;}
+  .modcard .lines{font-family:'JetBrains Mono',monospace;color:var(--muted);font-size:11px;float:right;}
+  .modcard p{margin:8px 0 0;font-size:13px;color:var(--muted);}
+
+  /* ---------- terminal ---------- */
+  .terminal{
+    background:#081209;
+    border:1px solid var(--rule);
+    border-radius:6px;
+    padding:22px 24px;
+    margin-top:18px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:13px;
+    overflow-x:auto;
+  }
+  .terminal .prompt{color:var(--muted);}
+  .terminal .ok{color:var(--cyan);font-weight:700;}
+  .terminal pre{margin:0;white-space:pre-wrap;color:#cfe8d9;}
+
+  /* ---------- roadmap ---------- */
+  .checklist{list-style:none;margin:18px 0 0;padding:0;}
+  .checklist li{
+    display:flex;gap:12px;align-items:flex-start;
+    padding:10px 0;border-bottom:1px solid var(--rule);
+    font-size:14px;
+  }
+  .checklist .mark{font-family:'JetBrains Mono',monospace;font-weight:700;width:18px;flex-shrink:0;}
+  .checklist .done .mark{color:var(--cyan);}
+  .checklist .todo .mark{color:var(--muted);}
+  .checklist .todo{color:var(--muted);}
+
+  /* ---------- footer ---------- */
+  footer{border-top:1px solid var(--rule);padding:34px 0;margin-top:40px;}
+  footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;}
+  footer .mono{font-size:12px;color:var(--muted);}
+  footer a{color:var(--muted);text-decoration:none;margin-right:18px;font-size:13px;}
+  footer a:hover{color:var(--copper-bright);}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="#top">rv32i<span>_</span>cpu.v</a>
+    <nav>
+      <a href="#datapath">Datapath</a>
+      <a href="#instructions">ISA</a>
+      <a href="#modules">Modules</a>
+      <a href="#sim">Simulation</a>
+      <a href="#roadmap">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap hero">
+    <span class="eyebrow">VERILOG &middot; RTL &middot; SELF-CHECKING TESTBENCH</span>
+    <h1>A single-cycle RISC&#8209;V CPU, built gate by gate in <em>Verilog</em>.</h1>
+    <p class="lede">
+      An RV32I-subset processor implemented from scratch: fetch, decode, register file,
+      ALU, data memory, and the control logic that wires them together &mdash; verified
+      against a real load/add/store program in simulation.
+    </p>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="https://github.com/your-username/your-repo-name" target="_blank" rel="noopener">View source on GitHub</a>
+      <a class="btn btn-ghost" href="#sim">See it run &darr;</a>
+    </div>
+
+    <div class="diagram-frame" id="datapath">
+      <svg viewBox="0 0 1480 820" xmlns="http://www.w3.org/2000/svg" font-family="'JetBrains Mono','Fira Code',Menlo,Consolas,monospace">
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L6,3 L0,6 Z" fill="#c9893f"/>
+    </marker>
+    <marker id="arrowCyan" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L6,3 L0,6 Z" fill="#6fd6c4"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1480" height="820" fill="#0f2818"/>
+
+  <!-- ===================== DATA WIRES (copper) ===================== -->
+  <g stroke="#c9893f" stroke-width="3" fill="none" stroke-linejoin="round">
+    <!-- PC -> IMEM -->
+    <path d="M130,410 L210,410" marker-end="url(#arrow)"/>
+    <!-- PC -> PC+4 adder -->
+    <path d="M85,350 L85,150 L130,150" marker-end="url(#arrow)"/>
+    <!-- Instruction bus: IMEM -> Control/RegFile/ImmGen -->
+    <path d="M370,390 L420,390 L420,95 L460,95" marker-end="url(#arrow)"/>
+    <path d="M420,390 L460,390" marker-end="url(#arrow)"/>
+    <path d="M420,390 L420,615 L460,615" marker-end="url(#arrow)"/>
+    <!-- funct3/funct7 -> ALU ctrl block -->
+    <path d="M420,300 L420,200 L800,200" marker-end="url(#arrow)"/>
+    <!-- RegFile read_data1 -> ALU operand A -->
+    <path d="M640,330 L820,330 L820,370" marker-end="url(#arrow)"/>
+    <!-- RegFile read_data2 -> ALU src mux top input -->
+    <path d="M640,430 L700,430 L700,460 L745,460" marker-end="url(#arrow)"/>
+    <!-- RegFile read_data2 -> DataMem write_data -->
+    <path d="M640,430 L1010,430 L1010,440 L1085,440" marker-end="url(#arrow)"/>
+    <!-- ImmGen -> ALU src mux bottom input -->
+    <path d="M640,610 L700,610 L700,500 L745,500" marker-end="url(#arrow)"/>
+    <!-- ImmGen -> branch adder -->
+    <path d="M640,610 L700,610 L700,705 L705,705" marker-end="url(#arrow)"/>
+    <!-- ALU src mux out -> ALU operand B -->
+    <path d="M805,480 L820,480" marker-end="url(#arrow)"/>
+    <!-- ALU result -> DataMem address -->
+    <path d="M980,400 L1010,400 L1010,365 L1085,365" marker-end="url(#arrow)"/>
+    <!-- ALU result -> writeback mux top input -->
+    <path d="M980,400 L1300,400 L1300,440 L1325,440" marker-end="url(#arrow)"/>
+    <!-- DataMem read_data -> writeback mux bottom input -->
+    <path d="M1250,400 L1300,400 L1300,490 L1325,490" marker-end="url(#arrow)"/>
+    <!-- Writeback mux out -> loop back to RegFile write_data -->
+    <path d="M1385,465 L1430,465 L1430,30 L450,30 L450,290 L465,290" marker-end="url(#arrow)"/>
+    <!-- PC -> branch adder (along bottom) -->
+    <path d="M85,470 L85,735 L705,735" marker-end="url(#arrow)"/>
+    <!-- PC+4 adder out -> PCnext mux top -->
+    <path d="M200,150 L260,150 L260,200 L290,200" marker-end="url(#arrow)"/>
+    <!-- branch adder out -> PCnext mux bottom (long wire back) -->
+    <path d="M700,705 L1440,705 L1440,255 L290,255" marker-end="url(#arrow)"/>
+    <!-- zero_flag -> AND gate -->
+    <path d="M900,510 L900,560 L590,560 L590,170 L610,170" stroke-width="2" marker-end="url(#arrow)"/>
+    <!-- PCnext mux out -> PC.in -->
+    <path d="M230,200 L230,330 L85,330 L85,350" marker-end="url(#arrow)"/>
+  </g>
+
+  <!-- ALU control -> ALU control input (cyan, this is a derived control signal) -->
+  <path d="M860,230 L860,300 L795,300 L795,420 L818,420" fill="none" stroke="#6fd6c4" stroke-width="2" stroke-dasharray="6,5" marker-end="url(#arrowCyan)"/>
+
+  <!-- ===================== CONTROL WIRES (cyan, dashed) ===================== -->
+  <g stroke="#6fd6c4" stroke-width="2" fill="none" stroke-dasharray="6,5">
+    <path d="M460,135 L380,135 L380,255 L460,255" marker-end="url(#arrowCyan)"/> <!-- reg_write -->
+    <path d="M460,140 L820,140 L820,160" marker-end="url(#arrowCyan)"/> <!-- alu_op -->
+    <path d="M460,75 L640,75 L640,150 L745,150 L745,430" marker-end="url(#arrowCyan)"/> <!-- alu_src -->
+    <path d="M460,80 L1340,80 L1340,400 L1352,400" marker-end="url(#arrowCyan)"/> <!-- mem_to_reg -->
+    <path d="M460,60 L1130,60 L1130,290" marker-end="url(#arrowCyan)"/> <!-- mem_read/mem_write -->
+    <path d="M460,50 L545,50 L545,170 L610,170" marker-end="url(#arrowCyan)"/> <!-- branch -->
+    <path d="M650,170 L262,170 L262,235" marker-end="url(#arrowCyan)"/> <!-- branch&zero -> PCsrc sel -->
+  </g>
+
+  <!-- AND gate (branch & zero) -->
+  <path d="M610,150 a20,20 0 0 1 0,40 l-30,0 l0,-40 z" fill="#173a22" stroke="#6fd6c4" stroke-width="2"/>
+  <text x="600" y="174" fill="#6fd6c4" font-size="11">&amp;</text>
+
+  <!-- ===================== BLOCKS ===================== -->
+  <!-- PC register -->
+  <rect x="40" y="350" width="90" height="120" rx="3" fill="#173a22" stroke="#c9893f" stroke-width="2"/>
+  <text x="85" y="405" fill="#eee8d8" font-size="15" text-anchor="middle" font-weight="bold">PC</text>
+  <path d="M48,460 l8,10 l8,-10" fill="none" stroke="#7fa28c" stroke-width="1.5"/>
+  <text x="85" y="478" fill="#7fa28c" font-size="9" text-anchor="middle">clk</text>
+
+  <!-- PC+4 adder -->
+  <rect x="130" y="120" width="70" height="60" rx="3" fill="#173a22" stroke="#c9893f" stroke-width="2"/>
+  <text x="165" y="155" fill="#eee8d8" font-size="13" text-anchor="middle">+4</text>
+
+  <!-- PC next mux -->
+  <polygon points="290,185 320,200 320,255 290,270" fill="#1f4a2c" stroke="#c9893f" stroke-width="2"/>
+  <text x="300" y="231" fill="#eee8d8" font-size="9" text-anchor="middle">PC</text>
+  <text x="300" y="241" fill="#eee8d8" font-size="9" text-anchor="middle">SRC</text>
+
+  <!-- Instruction Memory -->
+  <rect x="210" y="300" width="160" height="180" rx="3" fill="#173a22" stroke="#c9893f" stroke-width="2"/>
+  <text x="290" y="385" fill="#eee8d8" font-size="14" text-anchor="middle" font-weight="bold">INSTRUCTION</text>
+  <text x="290" y="403" fill="#eee8d8" font-size="14" text-anchor="middle" font-weight="bold">MEMORY</text>
+  <text x="290" y="425" fill="#7fa28c" font-size="10" text-anchor="middle">64 x 32</text>
+
+  <!-- Control Unit -->
+  <rect x="460" y="40" width="170" height="110" rx="3" fill="#1f4a2c" stroke="#6fd6c4" stroke-width="2"/>
+  <text x="545" y="90" fill="#eee8d8" font-size="14" text-anchor="middle" font-weight="bold">CONTROL</text>
+  <text x="545" y="108" fill="#eee8d8" font-size="14" text-anchor="middle" font-weight="bold">UNIT</text>
+  <text x="545" y="128" fill="#7fa28c" font-size="9" text-anchor="middle">opcode[6:0]</text>
+
+  <!-- Register File -->
+  <rect x="460" y="260" width="170" height="220" rx="3" fill="#173a22" stroke="#c9893f" stroke-width="2"/>
+  <text x="545" y="355" fill="#eee8d8" font-size="14" text-anchor="middle" font-weight="bold">REGISTER</text>
+  <text x="545" y="373" fill="#eee8d8" font-size="14" text-anchor="middle" font-weight="bold">FILE</text>
+  <text x="545" y="393" fill="#7fa28c" font-size="10" text-anchor="middle">32 x 32, x0=0</text>
+
+  <!-- Imm Gen -->
+  <rect x="460" y="560" width="170" height="100" rx="3" fill="#173a22" stroke="#c9893f" stroke-width="2"/>
+  <text x="545" y="600" fill="#eee8d8" font-size="13" text-anchor="middle" font-weight="bold">IMMEDIATE</text>
+  <text x="545" y="617" fill="#eee8d8" font-size="13" text-anchor="middle" font-weight="bold">GEN</text>
+
+  <!-- ALU ctrl -->
+  <rect x="800" y="170" width="120" height="60" rx="3" fill="#1f4a2c" stroke="#6fd6c4" stroke-width="2"/>
+  <text x="860" y="195" fill="#eee8d8" font-size="11" text-anchor="middle">ALU</text>
+  <text x="860" y="210" fill="#eee8d8" font-size="11" text-anchor="middle">CONTROL</text>
+
+  <!-- ALU src mux -->
+  <polygon points="745,440 805,460 805,500 745,520" fill="#1f4a2c" stroke="#c9893f" stroke-width="2"/>
+  <text x="768" y="484" fill="#eee8d8" font-size="9" text-anchor="middle">MUX</text>
+
+  <!-- ALU -->
+  <polygon points="820,330 950,360 950,500 820,530 820,460 850,440 820,420" fill="#1f4a2c" stroke="#e8a855" stroke-width="2.5"/>
+  <text x="870" y="435" fill="#eee8d8" font-size="20" text-anchor="middle" font-weight="bold">ALU</text>
+
+  <!-- Data Memory -->
+  <rect x="1085" y="300" width="165" height="200" rx="3" fill="#173a22" stroke="#c9893f" stroke-width="2"/>
+  <text x="1167" y="390" fill="#eee8d8" font-size="14" text-anchor="middle" font-weight="bold">DATA</text>
+  <text x="1167" y="408" fill="#eee8d8" font-size="14" text-anchor="middle" font-weight="bold">MEMORY</text>
+  <text x="1167" y="428" fill="#7fa28c" font-size="10" text-anchor="middle">256 x 32</text>
+
+  <!-- Writeback mux -->
+  <polygon points="1325,420 1385,440 1385,490 1325,510" fill="#1f4a2c" stroke="#c9893f" stroke-width="2"/>
+  <text x="1351" y="468" fill="#eee8d8" font-size="9" text-anchor="middle">MUX</text>
+
+  <!-- Branch adder -->
+  <rect x="705" y="680" width="90" height="55" rx="3" fill="#173a22" stroke="#c9893f" stroke-width="2"/>
+  <text x="750" y="712" fill="#eee8d8" font-size="13" text-anchor="middle">ADD</text>
+
+  <!-- ===================== LABELS ===================== -->
+  <g fill="#7fa28c" font-size="10">
+    <text x="148" y="405">pc</text>
+    <text x="395" y="385">instr[31:0]</text>
+    <text x="650" y="325">rd1</text>
+    <text x="650" y="450">rd2</text>
+    <text x="650" y="600">imm</text>
+    <text x="990" y="395">addr</text>
+    <text x="1260" y="395">rdata</text>
+    <text x="900" y="525">zero</text>
+  </g>
+
+  <!-- Legend -->
+  <g font-size="12" fill="#eee8d8">
+    <line x1="1085" y1="600" x2="1125" y2="600" stroke="#c9893f" stroke-width="3"/>
+    <text x="1133" y="604">data path</text>
+    <line x1="1085" y1="625" x2="1125" y2="625" stroke="#6fd6c4" stroke-width="2" stroke-dasharray="6,5"/>
+    <text x="1133" y="629">control signal</text>
+  </g>
+
+  <!-- animated signal pulse (decorative, illustrates data moving through the pipeline) -->
+  <path id="pulseRoute" d="M85,410 L210,410 L370,390 L420,390 L460,390 L545,370 L640,330 L820,330 L820,370 L870,420 L980,400 L1085,365 L1167,400 L1250,400 L1300,400 L1300,440 L1385,465 L1430,465 L1430,30 L450,30 L450,290 L465,290" fill="none" stroke="none"/>
+  <circle r="5" fill="#e8a855" class="pulse-dot">
+    <animateMotion dur="7s" repeatCount="indefinite">
+      <mpath href="#pulseRoute"/>
+    </animateMotion>
+  </circle>
+</svg>
+
+    </div>
+    <div class="diagram-caption">
+      <span>fig. 1 &mdash; single-cycle datapath</span>
+      <span><span style="color:var(--copper)">&#9644;</span> data &nbsp; <span style="color:var(--cyan)">&#9644;</span> control</span>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="stats">
+      <div class="stat"><div class="num">6</div><div class="label">RTL modules</div></div>
+      <div class="stat"><div class="num">382</div><div class="label">lines of Verilog</div></div>
+      <div class="stat"><div class="num">8</div><div class="label">ALU operations</div></div>
+      <div class="stat"><div class="num">4</div><div class="label">instruction types</div></div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <section id="instructions">
+      <h2>Instruction Set</h2>
+      <h3 class="title">What the decoder currently understands</h3>
+      <p>Each row is identified the same way the control unit identifies it: by the
+        7-bit opcode in <code>instruction[6:0]</code>.</p>
+      <table class="itable">
+        <thead>
+          <tr><th>Opcode</th><th>Type</th><th>Example</th><th>What happens</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="opcode">0110011</span></td>
+            <td><span class="itype">R-type</span></td>
+            <td>add, sub, and, or</td>
+            <td>Two register operands go through the ALU; result writes back to the destination register.</td>
+          </tr>
+          <tr>
+            <td><span class="opcode">0000011</span></td>
+            <td><span class="itype">I-type</span></td>
+            <td>lw</td>
+            <td>Register + sign-extended immediate forms the address; data memory output writes back to the register.</td>
+          </tr>
+          <tr>
+            <td><span class="opcode">0100011</span></td>
+            <td><span class="itype">S-type</span></td>
+            <td>sw</td>
+            <td>Register + immediate forms the address; the second source register is written to data memory.</td>
+          </tr>
+          <tr>
+            <td><span class="opcode">1100011</span></td>
+            <td><span class="itype">B-type</span></td>
+            <td>beq</td>
+            <td>ALU subtracts the two operands; if the zero flag is set, PC jumps to PC + immediate.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="modules">
+      <h2>Architecture</h2>
+      <h3 class="title">Six modules, wired in cpu_top.v</h3>
+      <div class="modgrid">
+        <div class="modcard"><span class="lines">16 lines</span><div class="name">instruction_memory.v</div><p>64 &times; 32-bit ROM. Combinationally returns the word at <code>pc_address[31:2]</code>.</p></div>
+        <div class="modcard"><span class="lines">59 lines</span><div class="name">control_unit.v</div><p>Pure combinational decoder. Maps opcode &rarr; branch, mem_read, mem_to_reg, alu_op, mem_write, alu_src, reg_write.</p></div>
+        <div class="modcard"><span class="lines">33 lines</span><div class="name">register_file.v</div><p>32 &times; 32-bit registers, x0 hardwired to zero, synchronous write / async read.</p></div>
+        <div class="modcard"><span class="lines">31 lines</span><div class="name">alu.v</div><p>ADD, SUB, AND, OR, XOR, SLL, SRL, SLT &mdash; plus a combinational zero flag for branch comparisons.</p></div>
+        <div class="modcard"><span class="lines">33 lines</span><div class="name">data_memory.v</div><p>256 &times; 32-bit RAM. Combinational read, clocked write, byte address shifted down to a word index.</p></div>
+        <div class="modcard"><span class="lines">145 lines</span><div class="name">cpu_top.v</div><p>Instantiates every block above and wires the muxes: immediate generation, ALU control, PC-next, and writeback select.</p></div>
+      </div>
+    </section>
+
+    <section id="sim">
+      <h2>Verification</h2>
+      <h3 class="title">A self-checking testbench, run in Icarus Verilog</h3>
+      <p>
+        The bench preloads two words into data memory, injects four hand-assembled
+        instructions into instruction memory, releases reset, and lets the CPU run for
+        six clock cycles before checking the result against the expected sum.
+      </p>
+      <div class="terminal">
+<pre><span class="prompt">$ iverilog -o sim sim/tb_cpu_top.v src/*.v &amp;&amp; vvp sim</span>
+
+========================================
+RISC-V CPU SIMULATION COMPLETE
+========================================
+Register x1 (Loaded from RAM[0]): 10
+Register x2 (Loaded from RAM[4]): 15
+Register x3 (ALU Result of x1+x2): 25
+RAM[8] (Result Stored back to RAM): 25
+<span class="ok">SUCCESS: CPU accurately processed Load, Add, and Store!</span>
+========================================</pre>
+      </div>
+    </section>
+
+    <section id="roadmap">
+      <h2>Roadmap</h2>
+      <h3 class="title">Currently supported &mdash; and what's next</h3>
+      <ul class="checklist">
+        <li class="done"><span class="mark">&#10003;</span> Single-cycle datapath: fetch &rarr; decode &rarr; execute &rarr; memory &rarr; writeback</li>
+        <li class="done"><span class="mark">&#10003;</span> R-type ADD / SUB / AND / OR, I-type lw, S-type sw, B-type beq</li>
+        <li class="done"><span class="mark">&#10003;</span> Self-checking testbench with preloaded program and pass/fail assertion</li>
+        <li class="todo"><span class="mark">&#9633;</span> Remaining R-type ops already in the ALU (XOR, SLL, SRL, SLT) wired into the decoder</li>
+        <li class="todo"><span class="mark">&#9633;</span> I-type ALU immediates (addi, andi, ori &hellip;)</li>
+        <li class="todo"><span class="mark">&#9633;</span> Additional branches (bne, blt, bge) and jal / jalr</li>
+        <li class="todo"><span class="mark">&#9633;</span> Pipelining with hazard detection and forwarding</li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span class="mono">built with Verilog &middot; simulated in Icarus Verilog</span>
+    <div>
+      <a href="https://github.com/your-username/your-repo-name" target="_blank" rel="noopener">Repository</a>
+      <a href="https://github.com/your-username/your-repo-name/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
