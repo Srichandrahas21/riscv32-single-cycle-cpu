@@ -3,7 +3,7 @@
 A single-cycle RISC-V CPU implementing a subset of RV32I, written in Verilog and
 verified with a self-checking testbench in Icarus Verilog.
 
-**[Live project page →](https://your-username.github.io/your-repo-name/)**
+**[Live project page →](https://srichandrahas21.github.io/riscv32-single-cycle-cpu/)**
 
 ![Single-cycle datapath](assets/datapath.svg)
 
